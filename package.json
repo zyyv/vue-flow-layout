@@ -1,7 +1,7 @@
 {
   "name": "vue-flow-layout",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0-beta.1",
   "packageManager": "pnpm@12.30.1",
   "description": "🌊 The Vue waterfall layout component.",
   "author": "Chris <hizyyv@gmail.com>",
