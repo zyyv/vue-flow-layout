@@ -16,7 +16,10 @@ function add(num: number) {
 const cols = ref(4)
 const gapX = ref(10)
 const gapY = ref(10)
-const gap = computed(() => [gapX.value, gapY.value].map(Number))
+const gap = computed<[number, number]>(() => [
+  Number(gapX.value),
+  Number(gapY.value),
+])
 </script>
 
 <template>

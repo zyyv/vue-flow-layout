@@ -1,6 +1,6 @@
 <h1 align="center">vue-flow-layout</h1>
 
-<p align="center">🌊 The Vue waterfull layout component.</p>
+<p align="center">🌊 The Vue waterfall layout component.</p>
 
 <p align="center">
 <a>
@@ -15,7 +15,7 @@
 
 ## Features
 
-- 🌊 Waterfull layout
+- 🌊 Waterfall layout
 - 📦 Lightweight
 - 🎨 Elegant transition
 - 📱 Responsive
@@ -50,11 +50,25 @@ Use in your component:
 
 ## Props
 
-| Name       | Type                     | Default | Description                          |
-| ---------- | ------------------------ | ------- | ------------------------------------ |
-| cols       | number                   | 2       | The number of columns                |
-| gap        | number \| [number, number] | 4       | The gap between items for X \| Y    |
-| duration   | number                   | 350ms   | The transition duration              |
+| Name     | Type                       | Default        | Description                                  |
+| -------- | -------------------------- | -------------- | -------------------------------------------- |
+| cols     | number                     | 2              | The number of columns                        |
+| gap      | number \| [number, number] | 4              | The gap between items for X \| Y             |
+| duration | boolean \| number          | true (350ms)   | The transition duration; `false` disables it |
+
+## Notes
+
+- Slot children are laid out as direct element nodes; text nodes are ignored.
+- Multiple instances of `FlowLayout` can be used on the same page.
+
+## Development
+
+```bash
+pnpm install
+pnpm dev      # start the playground
+pnpm test     # run unit tests
+pnpm build    # build the library
+```
 
 ## Credits
 

@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.2.0",
   "packageManager": "pnpm@12.30.1",
-  "description": "🌊 The Vue waterfull layout component.",
+  "description": "🌊 The Vue waterfall layout component.",
   "author": "Chris <hizyyv@gmail.com>",
   "license": "MIT",
   "homepage": "https://github.com/zyyv/vue-flow-layout#readme",
@@ -14,7 +14,7 @@
   "bugs": "https://github.com/zyyv/vue-flow-layout/issues",
   "keywords": [
     "vue",
-    "waterfull",
+    "waterfall",
     "flow-layout",
     "vue-flow-layout"
   ],
@@ -22,7 +22,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "main": "./dist/index.js",
@@ -41,12 +42,18 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown --watch && pnpm play",
+    "dev": "pnpm play",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "play": "pnpm -C playground dev",
     "prepublishOnly": "pnpm build",
-    "release": "pnpm lint:fix && bumpp -r && pnpm publish"
+    "release": "pnpm lint:fix && bumpp -r && pnpm publish",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "peerDependencies": {
+    "vue": "^3.2.0"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
@@ -54,9 +61,11 @@
     "bumpp": "^12.3.0",
     "eslint": "^10.17.0",
     "eslint-import-resolver-node": "^0.4.0",
+    "happy-dom": "^21.0.4",
     "tsdown": "^0.23.11",
     "typescript": "^6.0.3",
     "vite": "^8.4.5",
+    "vitest": "^5.1.2",
     "vue": "^3.5.48",
     "vue-tsc": "^3.4.4"
   }

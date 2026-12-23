@@ -1,8 +1,65 @@
-import type { PropType, VNode } from 'vue'
+import type { PropType } from 'vue'
 import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computeFlowLayout } from './layout'
 
-const prevW = Symbol('prevW')
-const prevH = Symbol('prevH')
+interface ElementSize {
+  width: number
+  height: number
+}
+
+interface ElementStyleSnapshot {
+  width: string
+  transform: string
+}
+
+const parentStyle = {
+  position: 'relative',
+  display: 'block',
+  boxSizing: 'border-box',
+} as const
+
+function normalizeCols(cols: number): number {
+  return Number.isFinite(cols)
+    ? Math.max(1, Math.floor(cols))
+    : 1
+}
+
+function normalizeGap(gap: number | [number, number]): [number, number] {
+  if (Array.isArray(gap)) {
+    const gapX = Number(gap[0])
+    const gapY = gap.length > 1
+      ? Number(gap[1])
+      : gapX
+    return [
+      Number.isFinite(gapX)
+        ? gapX
+        : 0,
+      Number.isFinite(gapY)
+        ? gapY
+        : 0,
+    ]
+  }
+  const value = Number(gap)
+  const safe = Number.isFinite(value)
+    ? value
+    : 0
+  return [safe, safe]
+}
+
+function getEntrySize(entry: ResizeObserverEntry): [number, number] {
+  const box = entry.borderBoxSize?.[0]
+  if (box) {
+    return [
+      Math.round(box.inlineSize),
+      Math.round(box.blockSize),
+    ]
+  }
+  const rect = entry.contentRect
+  return [
+    Math.round(rect.width),
+    Math.round(rect.height),
+  ]
+}
 
 export default /* #__PURE__ */ defineComponent({
   name: 'FlowLayout',
@@ -21,103 +78,173 @@ export default /* #__PURE__ */ defineComponent({
     },
   },
   setup(props, { slots }) {
-    let sizeObs: ResizeObserver
-    let childrenObs: MutationObserver
+    let sizeObs: ResizeObserver | undefined
+    let childrenObs: MutationObserver | undefined
+    let layouting = false
+    let rafId = 0
 
     const layout = ref<HTMLDivElement | null>(null)
-    const layouting = ref(false)
+
+    const prevSizes = new WeakMap<Element, ElementSize>()
+    const prevStyles = new WeakMap<HTMLElement, ElementStyleSnapshot>()
+    const styled = new WeakSet<HTMLElement>()
+
+    const getTransition = () => {
+      if (!props.duration)
+        return ''
+      const duration = typeof props.duration === 'number'
+        ? props.duration
+        : 350
+      return `transform ${duration}ms`
+    }
+
+    const applyBaseStyle = (el: HTMLElement) => {
+      el.style.position = 'absolute'
+      el.style.boxSizing = 'border-box'
+      el.style.left = '0px'
+      el.style.top = '0px'
+      el.style.transition = getTransition()
+      styled.add(el)
+    }
+
+    const ensureStyled = (el: HTMLElement) => {
+      if (!styled.has(el))
+        applyBaseStyle(el)
+    }
+
+    const updateTransitions = () => {
+      const parent = layout.value
+      if (!parent)
+        return
+      const transition = getTransition()
+      for (const el of Array.from(parent.children) as HTMLElement[]) {
+        if (styled.has(el))
+          el.style.transition = transition
+        else
+          applyBaseStyle(el)
+      }
+    }
 
     const reLayout = () => {
-      if (layouting.value || !layout.value)
+      if (layouting || !layout.value)
         return
-      layouting.value = true
+      layouting = true
 
-      requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        const parent = layout.value
+        if (!parent) {
+          layouting = false
+          return
+        }
+
         try {
-          const parent = layout.value!
           const children = Array.from(parent.children) as HTMLElement[]
-          const len = children.length
-          const [gapX, gapY] = Array.isArray(props.gap)
-            ? props.gap
-            : [props.gap, props.gap]
+          for (const el of children)
+            ensureStyled(el)
 
-          const colWidth = (parent.offsetWidth - (props.cols - 1) * gapX) / props.cols
+          const cols = normalizeCols(props.cols)
+          const [gapX, gapY] = normalizeGap(props.gap)
+          const colWidth = Math.max(0, (parent.offsetWidth - (cols - 1) * gapX) / cols)
+          const width = `${colWidth}px`
+
           for (const el of children) {
-            el.style.width = `${colWidth}px`
+            const prev = prevStyles.get(el)
+            if (prev?.width !== width) {
+              el.style.width = width
+              prevStyles.set(el, { width, transform: prev?.transform ?? '' })
+            }
           }
 
-          const hs = Array.from({ length: len }, (_, index) => {
-            const el = children[index] as any
-            el[prevW] = el.offsetWidth
-            el[prevH] = el.offsetHeight
-            return el.offsetHeight
-          })
+          const heights: number[] = []
+          for (const el of children) {
+            const height = el.offsetHeight
+            heights.push(height)
+            prevSizes.set(el, { width: el.offsetWidth, height })
+          }
 
-          const columnHs = Array.from<number>({ length: props.cols }).fill(0)
+          const { positions, height } = computeFlowLayout(heights, colWidth, cols, gapX, gapY)
 
           for (let i = 0; i < children.length; i++) {
             const el = children[i]
-            const minColHeight = Math.min(...columnHs)
-            const colIndex = columnHs.indexOf(minColHeight)
-            const left = colIndex * (colWidth + gapX)
-            const top = minColHeight
-
-            el.style.left = `${left}px`
-            el.style.top = `${top}px`
-
-            columnHs[colIndex] += hs[i] + gapY
+            const { left, top } = positions[i]
+            const transform = `translate3d(${left}px, ${top}px, 0)`
+            const prev = prevStyles.get(el)
+            if (prev?.transform !== transform) {
+              el.style.transform = transform
+              prevStyles.set(el, { width: prev?.width ?? width, transform })
+            }
           }
 
-          parent.style.height = `${Math.max(...columnHs) - gapY}px`
+          const heightValue = `${height}px`
+          if (parent.style.height !== heightValue)
+            parent.style.height = heightValue
+
+          prevSizes.set(parent, { width: parent.offsetWidth, height: parent.offsetHeight })
         }
         finally {
-          if (layout.value) {
-            (layout.value as any)[prevW] = layout.value.offsetWidth;
-            (layout.value as any)[prevH] = layout.value.offsetHeight
-          }
-          layouting.value = false
+          layouting = false
         }
       })
     }
 
     const sizeListener = () => {
-      if (!layout.value)
-        return
       const parent = layout.value
-      sizeObs = new ResizeObserver((els) => {
-        for (const { target: el } of els) {
-          if ((el as any).offsetWidth !== (el as any)[prevW] || (el as any).offsetHeight !== (el as any)[prevH]) {
+      if (!parent)
+        return
+      sizeObs = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const [width, height] = getEntrySize(entry)
+          const prev = prevSizes.get(entry.target)
+          if (!prev || prev.width !== width || prev.height !== height) {
             reLayout()
+            break
           }
         }
       })
       sizeObs.observe(parent)
-      for (const el of parent.children) {
+      for (const el of parent.children)
         sizeObs.observe(el)
-      }
     }
 
     const childrenListener = () => {
-      if (!layout.value)
-        return
       const parent = layout.value
-      childrenObs = new MutationObserver((ml) => {
-        for (const m of ml) {
-          for (const el of m.addedNodes) {
-            if (el.nodeType === 1)
-              sizeObs.observe(el as HTMLElement)
+      if (!parent)
+        return
+      childrenObs = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (node.nodeType === 1) {
+              const el = node as HTMLElement
+              ensureStyled(el)
+              sizeObs?.observe(el)
+            }
           }
-          for (const el of m.removedNodes) {
-            if (el.nodeType === 1)
-              sizeObs.unobserve(el as HTMLElement)
+          for (const node of mutation.removedNodes) {
+            if (node.nodeType === 1) {
+              const el = node as HTMLElement
+              sizeObs?.unobserve(el)
+              prevSizes.delete(el)
+              prevStyles.delete(el)
+            }
           }
         }
         reLayout()
       })
-      childrenObs.observe(parent, { childList: true, subtree: true })
+      childrenObs.observe(parent, { childList: true })
     }
 
-    watch(() => [props.cols, props.gap], reLayout)
+    watch(
+      () => {
+        const gap = props.gap
+        return Array.isArray(gap)
+          ? [props.cols, gap[0], gap[1]]
+          : [props.cols, gap]
+      },
+      reLayout,
+    )
+
+    watch(() => props.duration, updateTransitions)
 
     onMounted(() => {
       reLayout()
@@ -126,60 +253,21 @@ export default /* #__PURE__ */ defineComponent({
     })
 
     onUnmounted(() => {
-      sizeObs.disconnect()
-      childrenObs.disconnect()
+      if (rafId)
+        cancelAnimationFrame(rafId)
+      rafId = 0
+      layouting = false
+      sizeObs?.disconnect()
+      childrenObs?.disconnect()
     })
 
-    return () => {
-      const parentStyle = {
-        position: 'relative',
-        display: 'block',
-        boxSizing: 'border-box',
-        overflow: 'unset !important',
-      }
-
-      const childStyle = {
-        position: 'absolute',
-        boxSizing: 'border-box',
-        ...props.duration
-          ? {
-              transition: `all ${typeof props.duration === 'number'
-                ? `${props.duration}ms`
-                : '350ms'}`,
-            }
-          : {},
-      }
-
-      const children = slots.default?.()
-
-      function setStyle(vnode: VNode, style: Record<string, string>, depath = 1) {
-        if (Array.isArray(vnode.children) && depath > 0) {
-          vnode.children.forEach((vvnode) => {
-            setStyle(vvnode as VNode, style, depath - 1)
-          })
-        }
-        else {
-          const props = (vnode.props = vnode.props || {})
-          props.style = {
-            ...props.style,
-            ...childStyle,
-          }
-        }
-      }
-
-      children?.forEach((child) => {
-        setStyle(child, childStyle)
-      })
-
-      return h(
-        'div',
-        {
-          id: 'vue-flow-layout',
-          ref: layout,
-          style: parentStyle,
-        },
-        children,
-      )
-    }
+    return () => h(
+      'div',
+      {
+        ref: layout,
+        style: parentStyle,
+      },
+      slots.default?.(),
+    )
   },
 })
