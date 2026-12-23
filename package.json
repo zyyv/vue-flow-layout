@@ -47,7 +47,7 @@
     "lint:fix": "eslint --fix .",
     "play": "pnpm -C playground dev",
     "prepublishOnly": "pnpm build",
-    "release": "pnpm lint:fix && bumpp -r && pnpm publish",
+    "release": "bumpp -r --git-check",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit"
