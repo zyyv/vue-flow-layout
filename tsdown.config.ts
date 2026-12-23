@@ -4,7 +4,10 @@ export default defineConfig({
   entry: [
     './src/index.ts',
   ],
-  external: [
-    'vue',
-  ],
+  fixedExtension: false,
+  deps: {
+    neverBundle: [
+      'vue',
+    ],
+  },
 })

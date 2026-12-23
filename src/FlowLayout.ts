@@ -37,7 +37,9 @@ export default /* #__PURE__ */ defineComponent({
           const parent = layout.value!
           const children = Array.from(parent.children) as HTMLElement[]
           const len = children.length
-          const [gapX, gapY] = Array.isArray(props.gap) ? props.gap : [props.gap, props.gap]
+          const [gapX, gapY] = Array.isArray(props.gap)
+            ? props.gap
+            : [props.gap, props.gap]
 
           const colWidth = (parent.offsetWidth - (props.cols - 1) * gapX) / props.cols
           for (const el of children) {
@@ -51,7 +53,7 @@ export default /* #__PURE__ */ defineComponent({
             return el.offsetHeight
           })
 
-          const columnHs = Array.from({ length: props.cols }, () => 0)
+          const columnHs = Array.from<number>({ length: props.cols }).fill(0)
 
           for (let i = 0; i < children.length; i++) {
             const el = children[i]
@@ -141,7 +143,9 @@ export default /* #__PURE__ */ defineComponent({
         boxSizing: 'border-box',
         ...props.duration
           ? {
-              transition: `all ${typeof props.duration === 'number' ? `${props.duration}ms` : '350ms'}`,
+              transition: `all ${typeof props.duration === 'number'
+                ? `${props.duration}ms`
+                : '350ms'}`,
             }
           : {},
       }

@@ -53,7 +53,7 @@ Use in your component:
 | Name       | Type                     | Default | Description                          |
 | ---------- | ------------------------ | ------- | ------------------------------------ |
 | cols       | number                   | 2       | The number of columns                |
-| gap        | number \| [number, number] | 4       | The gap between items for X|Y       |
+| gap        | number \| [number, number] | 4       | The gap between items for X \| Y    |
 | duration   | number                   | 350ms   | The transition duration              |
 
 ## Credits
